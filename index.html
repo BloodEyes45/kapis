@@ -318,15 +318,31 @@ async function contextual(o){
  if(!label||o.i===0)return
  if(!contexts.has(label)){
  let t={x:label,i:-1}
- contexts.set(label,batch([t],'en',()=>label).then(()=>t).catch(()=>null))
+ contexts.set(label,(async()=>{await singlePhoto(t,'en',label);if(!t.src)await batch([t],'en',()=>label);return t})().catch(()=>null))
  }
  let v=await contexts.get(label)
  if(v?.src)Object.assign(o,{src:v.src,url:v.url,title:v.title,related:true})
 }
+async function singlePhoto(o,lang,term){
+ let c=new AbortController(),timer=setTimeout(()=>c.abort(),4800)
+ try{
+ let r=await fetch('https://'+lang+'.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(term.replaceAll(' ','_')),{signal:c.signal,credentials:'omit'})
+ if(!r.ok)return
+ let a=await r.json(),src=a.thumbnail?.source,f=a.originalimage?.source
+ if(!src?.startsWith('https://upload.wikimedia.org/wikipedia/commons/')||!f||a.type==='disambiguation'||/\.(svg|gif|pdf|webm|ogv)$|logo|flag_of|coat_of_arms|map_of|locator|signature/i.test(f))return
+ if(o.i===0&&!/football|soccer|futbol/i.test(a.extract||''))return
+ if(!o.src)Object.assign(o,{src,url:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(decodeURIComponent(f.split('/').pop())),title:a.title||term})
+ }catch{}finally{clearTimeout(timer)}
+}
+async function rescue(o){
+ const english=titles[o.x]||o.x
+ await Promise.all([singlePhoto(o,titles[o.x]||o.i===0||o.i===-1?'en':'tr',english),commonsPhoto(o)])
+ if(!o.src&&o.i!==-1&&!titles[o.x])await singlePhoto(o,'en',o.x)
+}
 async function improve(el,o){
  if(o.retry)return
  o.retry=true
- await commonsPhoto(o)
+ await rescue(o)
  if(!o.src&&o.core){
  const k=o.core[0].toLocaleUpperCase('tr')+o.core.slice(1)
  if(titles[k]){try{await batch([o],'en',()=>titles[k]);o.related=true}catch{}}
@@ -355,8 +371,9 @@ async function wiki(lang,params){
  try{let r=await fetch(url,{signal:c.signal,credentials:'omit',headers:{'Api-User-Agent':'Kapis/1.0 (https://bloodeyes45.github.io/kapis/)'}});if(!r.ok)throw Error('wiki');return (await r.json()).query||{}}finally{clearTimeout(t)}
 }
 const normalized=x=>x.replaceAll('_',' ').toLowerCase()
+function itemsAreFootball(arr){return arr.some(o=>o.i===0)}
 async function batch(list,lang,which){
- let links=new Map(list.map(o=>[o,which(o)])),q=await wiki(lang,{titles:[...new Set(links.values())].join('|'),prop:'pageimages|pageprops|description|extracts',pithumbsize:640,piprop:'thumbnail|name',pilicense:'free',exintro:1,explaintext:1,exsentences:2,exlimit:20})
+ let links=new Map(list.map(o=>[o,which(o)])),q=await wiki(lang,{titles:[...new Set(links.values())].join('|'),prop:itemsAreFootball(list)?'pageimages|pageprops|description|extracts':'pageimages|pageprops',pithumbsize:640,piprop:'thumbnail|name',pilicense:'free',exintro:1,explaintext:1,exsentences:2,exlimit:20})
  let moves=new Map([...(q.normalized||[]),...(q.redirects||[])].map(v=>[normalized(v.from),v.to]))
  for(let [o,label] of links){
  let v=normalized(label);for(let i=0;i<4&&moves.has(v);i++)v=normalized(moves.get(v))
@@ -371,10 +388,13 @@ async function batch(list,lang,which){
  if(h){let m='January February March April May June July August September October November December'.split(' ').indexOf(h[2]);let month=m<0?h[2]:'Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık'.split(' ')[m];facts.push(h[1]+' '+month+' '+h[3]+' tarihinde doğdu.');profiles[o.x].year=+h[3]}
  let nat=info.match(/\b(Argentine|Argentinian|Brazilian|Turkish|Dutch|French|English|German|Spanish|Italian|Portuguese|Croatian|Belgian|Polish|Uruguayan|Swedish|Danish|Norwegian|Egyptian|Nigerian|Serbian|Cameroonian|Senegalese|Colombian|Canadian|Swiss|Moroccan|Algerian|Austrian|Welsh|Irish)\b/i)
  if(nat){let idx='argentine argentinian brazilian turkish dutch french english german spanish italian portuguese croatian belgian polish uruguayan swedish danish norwegian egyptian nigerian serbian cameroonian senegalese colombian canadian swiss moroccan algerian austrian welsh irish'.split(' ').indexOf(nat[1].toLowerCase());let country='Arjantinli Arjantinli Brezilyalı Türk Hollandalı Fransız İngiliz Alman İspanyol İtalyan Portekizli Hırvat Belçikalı Polonyalı Uruguaylı İsveçli Danimarkalı Norveçli Mısırlı Nijeryalı Sırp Kamerunlu Senegalli Kolombiyalı Kanadalı İsviçreli Faslı Cezayirli Avusturyalı Galli İrlandalı'.split(' ')[idx];facts.push(country+' bir futbolcu. Doğduğu yıl '+profiles[o.x].year+'.')}
+ let nation=bio.match(/(?:for the |for )([A-Z][a-zA-Z]+) national (?:football )?team/)
+ let pos=info.toLowerCase().match(/\b(winger|striker|centre-back|left-back|right-back|attacking midfielder|defensive midfielder|central midfielder|centre-forward)\b/)
+ if(pos){let role={'winger':'Kanatlarda','striker':'Santrfor olarak','centre-back':'Stoper olarak','left-back':'Sol bekte','right-back':'Sağ bekte','attacking midfielder':'Hücuma dönük orta sahada','defensive midfielder':'Ön liberoda','central midfielder':'Orta sahanın merkezinde','centre-forward':'Santrfor olarak'}[pos[1]];facts.push(role+' görev yaptı. Adı '+o.x[0]+' harfiyle başlıyor.')}
  extraFacts.set(o.x,facts)
  }
  if(!p.thumbnail?.source?.startsWith('https://upload.wikimedia.org/')||/\.(svg|gif|pdf|webm|ogv)$|logo|flag of|coat of arms|map of|locator|signature/i.test(p.pageimage||''))continue
- if(!o.src)Object.assign(o,{src:p.thumbnail.source,url:'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent('File:'+p.pageimage),title:p.title,related:label===o.core})
+ if(!o.src||o.related)Object.assign(o,{src:p.thumbnail.source,url:'https://'+lang+'.wikipedia.org/wiki/'+encodeURIComponent('File:'+p.pageimage),title:p.title,related:label===o.core})
  }
 }
 async function loadShots(group){
@@ -399,7 +419,7 @@ function paint(){
  for(const el of document.querySelectorAll('.shot')){
  let o=sources.get(el.dataset.item);if(!o||el.dataset.busy)continue
  const large=el.classList.contains('cover')
- if(!o.src){if(o.done&&!o.final){if(large||s.g?.done)improve(el,o);else el.classList.add('missing');continue}if(o.done){el.classList.add('missing');el.textContent=large?'Fotoğraf bulunamadı':''}continue}
+ if(!o.src){if((o.done||large&&o.deadline)&&!o.final){if(large||s.g?.done)improve(el,o);else el.classList.add('missing');continue}if(o.done){el.classList.add('missing');el.textContent=large?'Fotoğraf bulunamadı':''}continue}
  el.classList.remove('missing');el.dataset.busy='1'
  pngImage(o).then(src=>{
  if(!el.isConnected)return
@@ -423,7 +443,14 @@ function menuPhotos(){
  const slice=bannerList.slice(j,j+16)
  try{await batch(slice,'en',v=>v.x)}catch{}
  if(!s.g)showMenuPhotos()
- }})()
+ }
+ const missing=bannerList.filter(o=>!o.src)
+ for(let j=0;j<missing.length;j+=3){
+ if(s.g)break
+ await Promise.all(missing.slice(j,j+3).map(o=>singlePhoto(o,'en',o.x)))
+ if(!s.g)showMenuPhotos()
+ }
+ })()
  }
  showMenuPhotos()
 }
@@ -438,7 +465,7 @@ function hydrate(){
  let g=s.g;if(!g||s.cat===16)return
  let group=[]
  for(let x of g.deck){if(!sources.has(x)){let o=subject(x);sources.set(x,o);group.push(o)}}
- if(group.length)loadShots(group)
+ if(group.length){loadShots(group);setTimeout(()=>{group.forEach(o=>o.deadline=true);paint()},2800)}
  paint()
 }
 
@@ -514,7 +541,7 @@ const years=birthRows.join(' ').split(' ').map(v=>+v+(+v<15?2000:1900))
 tiers.flat().forEach((n,i)=>profiles[n].year=years[i])
 function cluePool(n){
  const {year:y,role:r}=profiles[n],letters=n.replace(/[^\p{L}]/gu,''),facts=[...(extraFacts.get(n)||[]),trivia[n],...(details[n]||'').split('|')].filter(Boolean)
- const things=[y+' yılında dünyaya geldi.', 'Karttaki isminde '+letters.length+' harf var. İlk harfi '+letters[0]+'.',({Kaleci:'Görevi rakibin son vuruşunu durdurmak. Eldivenleriyle sahaya çıkar.',Savunma:'Genellikle arka hatta görev alır. Rakip hücumları durdurmak işinin bir parçası.',Hücum:'Hücum hattında görev alıyor. Rakip ceza alanı çevresinde etkili olması beklenir.','Orta saha':'Sahada savunma ile hücum arasında bağlantı kuran bölgede görev alıyor.'})[r]+' '+Math.floor(y/10)*10+'–'+(Math.floor(y/10)*10+9)+' arasında doğdu.']
+ const things=[y+' yılında dünyaya geldi.', (y+18)+' yılında 18 yaşına bastı. Karttaki adının son harfi '+letters.at(-1).toLocaleUpperCase('tr')+'.',({Kaleci:'Görevi rakibin son vuruşunu durdurmak. Eldivenleriyle sahaya çıkar.',Savunma:'Genellikle arka hatta görev alır. Rakip hücumları durdurmak işinin bir parçası.',Hücum:'Hücum hattında görev alıyor. Rakip ceza alanı çevresinde etkili olması beklenir.','Orta saha':'Sahada savunma ile hücum arasında bağlantı kuran bölgede görev alıyor.'})[r]+' '+Math.floor(y/10)*10+'–'+(Math.floor(y/10)*10+9)+' arasında doğdu.']
  return [...new Set([...facts,...things])]
 }
 function chooseClue(n){
