@@ -3,7 +3,7 @@
 @media(max-width:760px){header strong{font-size:17px}header{height:62px}nav span{display:none}nav button{padding:7px;min-width:32px}.layout{display:flex;flex-direction:column}.layout aside{width:100%}.hero{padding:16px}.hero p{font-size:12px;max-width:63%}svg{right:0}.grid{grid-template-columns:repeat(3,1fr);gap:6px}.tile{font-size:12px;padding:8px 0}.tile b{font-size:25px}.arena{grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.center{grid-row:2;grid-column:span 2}.team{padding:9px}.team h2,.team p{margin:4px;font-size:14px}.arena strong{font-size:24px}.pic{font-size:54px}.row{font-size:12px;padding:5px 0}.bar,.bar button{font-size:12px}.bar button{padding:7px}.center h2{margin:4px}.center p{margin:8px}.team .row{gap:3px}h2{font-size:18px}}
 .bids,form{display:flex;gap:4px;margin:10px 0}.bids button,form input{flex:1;margin:0!important;padding:11px 4px}#token{width:100%}@media(max-width:420px){nav button{padding:5px;min-width:26px}header strong{font-size:14px}}.qty{display:block;font-size:11px;color:#acb8cf;margin-top:5px;font-weight:500}.on .qty{color:#ffe99f}.filters{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.filters input{flex:1;min-width:130px}.goal,.star{background:#0c1326;border-radius:14px;padding:14px;margin-bottom:14px}.goal p,.star p{margin:5px 0 0;font-size:14px}.summary,.panel{border:1px solid #ffffff20;border-radius:20px;padding:24px;background:#171f34}.summary{margin:20px 0;text-align:center;background:radial-gradient(ellipse at top,#433473,#161c32)}.summary h2{margin:10px 0;font-size:30px}.summary strong{font-size:26px;color:#ffcf37}.summary p{max-width:750px;margin:14px auto;line-height:1.55}.duel{display:grid;grid-template-columns:1fr 1fr;gap:18px}.panel{border-top:3px solid var(--p);overflow-wrap:anywhere}.panel p{line-height:1.55;margin:5px 0 16px}.panel>b,.teamhead strong,.metric b{color:var(--p)}.teamhead,.metric{display:flex;align-items:center;justify-content:space-between;gap:10px}.teamhead strong{font-size:32px}.teamhead h2{margin:0}.teamhead sub,.metric{font-size:14px;color:#c6cce0}.metric{margin:16px 0 6px}.track{background:#090f20;border-radius:9px;overflow:hidden;height:7px}.track div{height:100%;background:var(--p)}.star{margin:20px 0;color:#ffcf37;font-weight:700}.star p{font-weight:400;margin-bottom:0}.ledger{padding-top:12px}.ledger .row{margin-top:6px;padding:8px 0}.tile[hidden]{display:none}@media(min-width:761px){.layout aside{position:sticky;top:10px}}@media(max-width:760px){.duel{grid-template-columns:1fr}.panel,.summary{padding:16px}.filters button{padding:9px}.filters input{width:100%;flex-basis:100%}.summary h2{font-size:23px}} </style>
 <header><strong>⚡ KAPIŞ <em>KAPIŞ</em></strong><nav><button title="Gemini anahtarı" onclick="setup()">AI</button> <button onclick="historyView()" title="Geçmiş">↺ <span>Geçmiş</span></button> <button onclick="help.showModal()">?</button> <button id=sound onclick="mute()">♪</button> <button onclick="full()">⛶</button></nav></header>
-<dialog id=api><h2>Gemini 3.1 Flash-Lite</h2><p>Kategori ve iki listenin içeriği Google Gemini’ye gönderilir. Özel listelere kişisel bilgi ekleme. API kullanımı kotana veya ücretlendirmene yansıyabilir.</p><p>Anahtar yalnız bu sekmenin belleğinde tutulur. Sayfa yenilenince silinir. Silmek için boş kaydet.</p><input type=password autocomplete=off id=token placeholder="Gemini API anahtarı"><p id=report role=status></p><button onclick="probe(this)">Bağlantıyı test et</button><button class=go onclick="setKey()">Kaydet</button><button onclick="document.getElementById('api').close()">Vazgeç</button></dialog><main id=root></main><dialog id=help><h2>Nasıl oynanır?</h2>Her oyuncu eşit bütçeyle başlar. Sırayla fiyatı yükseltin. Pas verirseniz rakibiniz son teklifine alır. Henüz teklif yoksa rakibiniz ürünü ücretsiz alır. Süre biterse pas geçersiniz. Kotası dolan oyuncudan sonra kalanlar diğerine ücretsiz gider.<p>Mavi taraf A / S / D ile 1, 2, 5 TL artırır, Q ile pas geçer. Diğer taraf J / K / L ve P kullanır. 1–5 tuşlarıyla da artırabilirsin. Boşluk sonraki karta geçer.</p><p>Sunucu modunda fiyatı ve alıcıyı elle seçin. Süre biterse seçili alıcıya satış yapılır. İpuçlu futbol modunda isim satıştan sonra görünür. Finalde Gemini iki listeyi karşılaştırır. Özel teklif alanına ulaşmak istediğin toplam fiyatı yaz.</p><button onclick="help.close()">Anladım</button></dialog><dialog id=logbox></dialog>
+<dialog id=api><h2>Gemini 3.1 Flash-Lite</h2><p>Kategori ve iki listenin içeriği Google Gemini’ye gönderilir. Özel listelere kişisel bilgi ekleme. API kullanımı kotana veya ücretlendirmene yansıyabilir.</p><p>Varsayılan olarak anahtar sayfa yenilenince silinir. Hatırlama seçeneğini sadece kendi cihazında kullan. Bu tarayıcı profiline veya aynı siteye erişen kişiler anahtarı kullanabilir.</p><input type=password autocomplete=off id=token placeholder="Gemini API anahtarı"><p><label><input id=remember type=checkbox> Bu tarayıcıda hatırla</label></p><p id=report role=status></p><button onclick="probe(this)">Bağlantıyı test et</button><button class=go onclick="setKey(this)">Kaydet</button><button onclick="forgetKey(this)">Anahtarı sil</button> <button onclick="document.getElementById('api').close()">Vazgeç</button></dialog><main id=root></main><dialog id=help><h2>Nasıl oynanır?</h2>Her oyuncu eşit bütçeyle başlar. Sırayla fiyatı yükseltin. Pas verirseniz rakibiniz son teklifine alır. Henüz teklif yoksa rakibiniz ürünü ücretsiz alır. Süre biterse pas geçersiniz. Kotası dolan oyuncudan sonra kalanlar diğerine ücretsiz gider.<p>Mavi taraf A / S / D ile 1, 2, 5 TL artırır, Q ile pas geçer. Diğer taraf J / K / L ve P kullanır. 1–5 tuşlarıyla da artırabilirsin. Boşluk sonraki karta geçer.</p><p>Sunucu modunda fiyatı ve alıcıyı elle seçin. Süre biterse seçili alıcıya satış yapılır. İpuçlu futbol modunda isim satıştan sonra görünür. Finalde Gemini iki listeyi karşılaştırır. Özel teklif alanına ulaşmak istediğin toplam fiyatı yaz.</p><button onclick="help.close()">Anladım</button></dialog><dialog id=logbox></dialog>
 <template id=hero><section class=hero><small>● &nbsp; 2 OYUNCU &nbsp; / &nbsp; TEK EKRAN</small><h1>AÇIK <em>ARTIRMA</em></h1><p>Bütçeni iyi kullan, en iyi beşliyi sen kur!</p>
 <svg viewBox="0 0 360 180" aria-hidden=true><defs><linearGradient id=g x2="0" y2="1"><stop stop-color="#fff3a3"/><stop offset=".38" stop-color="#ffcb32"/><stop offset=".8" stop-color="#ed8a03"/><stop offset="1" stop-color="#ffbf16"/></linearGradient><g id=c fill="url(#g)" stroke="#da8300" stroke-width="2"><circle r="21"/><circle r="16" stroke="#ffeb83"/><text y="8" x="-8" font-size="23" fill="#a45800" stroke="none">₺</text></g></defs>
 <g fill="url(#g)"><use href="#c" transform="translate(50 65) rotate(-25)"/><use href="#c" transform="translate(292 126) rotate(23) scale(1.25)"/><use href="#c" transform="translate(260 26) scale(.62)"/>
@@ -90,8 +90,59 @@ function controls(i){
  return '<div class="bids">'+[1,2,3,4,5].map(v=>'<button '+(s.g.price+v>max?'disabled':'')+' onclick="bid('+v+')">+'+v+'</button>').join('')+'</div>'+(max>=min?'<form onsubmit="event.preventDefault();customBid()"><input id=amount type=number inputmode=numeric required min='+min+' max='+max+' placeholder="Toplam teklif (₺)" aria-label="Toplam teklif"><button>Onayla</button></form>':'<p>Bütçe yetmiyor, pas geç.</p>')
 }
 let key='',pending=null,err=''
-function setup(){if(pending)return;document.getElementById('report').textContent='';document.getElementById('token').value='';document.getElementById('api').showModal()}
-function setKey(){let el=document.getElementById('token');key=el.value.trim();el.value='';document.getElementById('api').close();err='';if(s.g?.result&&!s.g.done)judge();else render()}
+const field=id=>document.getElementById(id)
+let remembered=false
+function storeKey(op,value){
+ return new Promise((resolve,reject)=>{
+ const req=indexedDB.open('kapis-personal',1)
+ req.onupgradeneeded=()=>req.result.createObjectStore('prefs')
+ req.onerror=()=>reject(req.error)
+ req.onsuccess=()=>{
+ const db=req.result
+ try{
+ const tx=db.transaction('prefs',op==='read'?'readonly':'readwrite'),s=tx.objectStore('prefs')
+ const r=op==='read'?s.get('gemini'):op==='remove'?s.delete('gemini'):s.put(value,'gemini')
+ tx.oncomplete=()=>{db.close();resolve(r.result)}
+ tx.onabort=()=>{db.close();reject(tx.error)}
+ }catch(e){db.close();reject(e)}
+ }
+ })
+}
+async function restore(){
+ try{
+ const v=await storeKey('read')
+ if(v){key=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:v.iv},v.k,v.data));remembered=true;render()}
+ }catch{}
+}
+const ready=restore()
+field('api').onclose=()=>{field('token').value=''}
+async function setup(){
+ await ready;if(pending)return
+ field('report').textContent=remembered?'Bu tarayıcıda bir anahtar kayıtlı.':key?'Anahtar bu sekmede etkin.':''
+ field('token').value='';field('remember').checked=remembered;field('api').showModal()
+}
+async function forgetKey(btn){
+ btn.disabled=true
+ try{await storeKey('remove');key='';remembered=false;field('remember').checked=false;field('token').value='';field('report').textContent='Anahtar silindi.';render()}
+ catch{field('report').textContent='Kayıt silinemedi. Site verilerini kontrol et.'}
+ finally{btn.disabled=false}
+}
+async function setKey(btn){
+ let next=field('token').value.trim()||key,keep=field('remember').checked
+ if(!next){field('report').textContent='Gemini anahtarını gir.';return}
+ btn.disabled=true
+ try{
+ if(keep){
+ const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ const iv=crypto.getRandomValues(new Uint8Array(12))
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(next))
+ await storeKey('save',{k,iv,data})
+ }else if(remembered)await storeKey('remove')
+ key=next;remembered=keep;field('token').value='';field('api').close();err=''
+ if(s.g?.result&&!s.g.done)judge();else render()
+ }catch{field('report').textContent='Tarayıcı depolaması kullanılamadı. Hatırlamayı kapatıp yeniden dene.'}
+ finally{btn.disabled=false}
+}
 const profiles={}
 let entries=[
 'FBarcelona FPSG FSantos FMonaco FDortmund FRoma OTottenham OJuventus ONapoli OMilan',
