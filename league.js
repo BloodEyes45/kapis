@@ -10,9 +10,10 @@ const tag=i=>'<strong style="color:'+teams[i].color+'">'+esc(teams[i].name)+'</s
 function view(html){box.scrollTop=0;box.innerHTML='<div class=row style="justify-content:space-between;margin-bottom:12px"><b>⚽ İLK 11  /  '+stage+'</b>'+btn('Çık ×','exit()')+'</div>'+html}
 function exit(){if(stage!=='KURULUM'&&stage!=='FİNAL'&&!confirm('Turnuvadan çıkılsın mı? Kadrolar silinecek.'))return;cancelAnimationFrame(raf);silence();voice=false;box.close()}
 box.oncancel=e=>{e.preventDefault();exit()}
+let wallet=null
 function open(){
 stage='KURULUM'
-view('<div class=focus><small>8 DİZİLİŞ &nbsp; • &nbsp; CANLI 2D MAÇ</small><h2>Kadronu kur, sahaya çık</h2><p>2 kişi tek maç · 3 kişi mini lig</p><div class=row>'+btn('2 kişi','size(2)','chosen')+btn('3 kişi','size(3)')+'</div></div><div class=deck>'+colors.map((c,i)=>'<section style="--team:'+c+'"><b>TAKIM '+(i+1)+'</b><input maxlength=16 aria-label="Takım '+(i+1)+'" value="'+esc(s.n[i]||'Takım '+(i+1))+'"><label>Taktik<select>'+styles.map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>Diziliş<select class=shape>'+forms.map(f=>'<option>'+f+'</option>').join('')+'</select></label></section>').join('')+'</div><p>Takım başına '+(+s.money<11?20:s.money)+' TL · 11 futbolcu · Boş her yer için 1 TL saklanır.</p><div class=row>'+btn('Açık artırmaya başla','begin(false)','hot')+btn('Hızlı maç • Otomatik kadro','begin(true)')+'</div>')
+view('<div class=focus><small>8 DİZİLİŞ &nbsp; • &nbsp; CANLI 2D MAÇ</small><h2>Kadronu kur, sahaya çık</h2><p>2 kişi tek maç · 3 kişi mini lig</p><div class=row>'+btn('2 kişi','size(2)','chosen')+btn('3 kişi','size(3)')+'</div></div><div class=deck>'+colors.map((c,i)=>'<section style="--team:'+c+'"><b>TAKIM '+(i+1)+'</b><input maxlength=16 aria-label="Takım '+(i+1)+'" value="'+esc(s.n[i]||'Takım '+(i+1))+'"><label>Taktik<select>'+styles.map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>Diziliş<select class=shape>'+forms.map(f=>'<option>'+f+'</option>').join('')+'</select></label></section>').join('')+'</div><div class=row><label for="xiBudget">Takım başına bütçe</label><input style="width:130px" id="xiBudget" type=number min=1 max=999999 step=1 required value="'+(wallet||+s.money||20)+'"> TL</div><p>Açılış +1 TL zorunlu. En yüksek teklif, diğerleri pas verince kazanır. Para biterse kalan boşluklar son aşamada ücretsiz doldurulur.</p><div class=row>'+btn('Açık artırmaya başla','begin(false)','hot')+btn('Hızlı maç • Otomatik kadro','begin(true)')+'</div>')
 size(2);if(!box.open)box.showModal()
 }
 function size(n){box.querySelectorAll('section')[2].hidden=n===2;box.querySelectorAll('.focus button').forEach((b,i)=>b.classList.toggle('chosen',i===n-2))}
@@ -77,34 +78,51 @@ if(!pools[r].length)pools[r]=shuffle(Object.keys(profiles).filter(n=>profiles[n]
 let name=pools[r].pop();return {name,r,q:profiles[name].quality}
 }
 function begin(auto){
-teams=Array.from(box.querySelectorAll('section')).filter(e=>!e.hidden).map((e,i)=>({name:e.querySelector('input').value.trim()||'Takım '+(i+1),color:colors[i],style:e.querySelector('select').selectedIndex,form:e.querySelector('.shape').value,cash:(+s.money<11?20:+s.money),squad:[],pts:0,gf:0,ga:0}))
+let field=box.querySelector('#xiBudget')
+if(!auto&&!field.reportValidity())return
+if(field.validity.valid)wallet=field.valueAsNumber
+teams=Array.from(box.querySelectorAll('section')).filter(e=>!e.hidden).map((e,i)=>({name:e.querySelector('input').value.trim()||'Takım '+(i+1),color:colors[i],style:e.querySelector('select').selectedIndex,form:e.querySelector('.shape').value,cash:wallet||20,squad:[],pts:0,gf:0,ga:0}))
 deck=[];idx=0;notice='';picked=-1;current=0;fixtures=teams.length===2?[[0,1]]:[[0,1],[1,2],[2,0]]
 pools=roles.map(r=>shuffle(Object.keys(profiles).filter(n=>profiles[n].role===r)))
 for(let t of teams)for(let slot of layout(t.form)){let p=candidate(slot.r);deck.push(p);if(auto)t.squad.push(p)}
 for(let t of teams)t.bench=[0,1,2,3].map(r=>candidate(r))
 if(auto){idx=deck.length;teams.forEach(arrange);ready()}else{shuffle(deck);deck.sort((a,b)=>(!a.r?0:1)-(!b.r?0:1));lot()}
 }
-const cap=i=>teams[i].cash-(10-teams[i].squad.length)
+const cap=i=>teams[i].cash
 function lot(){
 if(idx===deck.length){teams.forEach(arrange);return ready()}
-out=teams.map(t=>t.squad.length===11||(!deck[idx].r&&t.squad.some(p=>!p.r)))
-turn=idx%teams.length;while(out[turn])turn=(turn+1)%teams.length
-lead=-1;price=0;auction()
+out=teams.map(t=>t.squad.length>=11||(!deck[idx].r&&t.squad.some(p=>!p.r)))
+turn=idx%teams.length
+for(let k=0;k<teams.length;k++){
+let i=(turn+k)%teams.length
+if(!out[i]&&cap(i)>0){turn=i;lead=-1;price=0;return auction()}
+}
+while(out[turn])turn=(turn+1)%teams.length
+lead=turn;price=0;award()
+}
+function award(){
+let p=deck[idx++]
+teams[lead].cash-=price
+teams[lead].squad.push({...p,cost:price})
+notice=tag(lead)+' · '+esc(p.name)+' · '+(price?price+' TL':'Ücretsiz')
+lot()
 }
 function act(v){
+if(stage!=='AÇIK ARTIRMA'||!Number.isInteger(v)||v<0||(lead<0&&v!==1))return
 if(v===0)out[turn]=true
-else{if(!Number.isInteger(v)||v<1||price+v>cap(turn))return;lead=turn;price+=v}
-for(let k=1;k<=teams.length;k++){let j=(turn+k)%teams.length;if(!out[j]&&j!==lead&&cap(j)>price){turn=j;return auction()}}
-let p=deck[idx]
-if(lead<0){notice=esc(p.name)+' pas geçildi.';deck[idx]=candidate(p.r)}
-else{teams[lead].cash-=price;teams[lead].squad.push({...p,cost:price});notice=tag(lead)+' · '+esc(p.name)+' · '+price+' TL';idx++}
-lot()
+else{if(price+v>cap(turn))return;lead=turn;price+=v}
+for(let k=1;k<teams.length;k++){
+let j=(turn+k)%teams.length
+if(!out[j]&&j!==lead){turn=j;return auction()}
+}
+award()
 }
 function cards(){return '<div class=deck>'+teams.map((t,i)=>'<section style="--team:'+t.color+'"><div class=line>'+tag(i)+'<b>'+(idx<deck.length?t.squad.length+'/11 · '+t.cash+' TL':styles[t.style])+'</b></div>'+t.squad.map(p=>'<div class=line><small>'+natural[p.name]+'</small>'+esc(p.name)+'<b>'+p.q+(p.cost?' · '+p.cost+'₺':'')+'</b></div>').join('')+'</section>').join('')+'</div>'}
 function auction(){
 stage='AÇIK ARTIRMA'
 let p=deck[idx],max=cap(turn)-price
-view('<div class=focus><small>'+(idx+1)+' / '+deck.length+' · '+natural[p.name]+' · GÜÇ '+p.q+'</small><h2>'+esc(p.name)+'</h2><small>'+skillText(p)+'</small><p>'+(lead<0?'Açılış 1 TL':tag(lead)+' · '+price+' TL')+'</p><p>Sıra '+tag(turn)+' · En fazla +'+max+' TL</p><div class=row>'+[1,2,3,4,5].filter(x=>x<=max).map(x=>btn('+'+x,'act('+x+')','hot')).join('')+'<form onsubmit="event.preventDefault();league.act(+this.elements[0].value)"><input style="width:80px" type=number aria-label="Artış" placeholder="+ TL" required min=1 max='+max+'><button>Artır</button></form>'+btn('Pas','act(0)')+'</div><p>Herkes pas geçerse yeni aday gelir. İlk olarak her takıma bir kaleci alınır.</p><p>'+notice+'</p></div>'+cards())
+let controls=lead<0?btn('+1 TL ile aç','act(1)','hot'):(max>0?[1,2,3,4,5].filter(x=>x<=max).map(x=>btn('+'+x,'act('+x+')','hot')).join('')+'<form onsubmit="event.preventDefault();league.act(+this.elements[0].value)"><input style="width:100px" type=number aria-label="Artış" placeholder="+ TL" required min=1 max='+max+'><button>Artır</button></form>':'<small>Bakiyen bu teklifi geçmeye yetmiyor.</small>')+btn('Pas','act(0)')
+view('<div class=focus><small>'+(idx+1)+' / '+deck.length+' · '+natural[p.name]+'</small><h2 style="display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(22px,4vw,36px)"><span>'+esc(p.name)+'</span><strong aria-label="Güç '+p.q+'" style="flex:none;color:#10192b;background:#ffd24f;border-radius:12px;padding:6px 12px;font-size:clamp(27px,5vw,42px);line-height:1.1">'+p.q+'</strong></h2><small>'+skillText(p)+'</small><p>'+(lead<0?'Zorunlu açılış · 1 TL':'En yüksek teklif · '+tag(lead)+' · <b>'+price+' TL</b>')+'</p><p>Sıra '+tag(turn)+' · Bakiye '+cap(turn)+' TL'+(lead>=0&&max>0?' · En fazla +'+max+' TL':'')+'</p><div class=row>'+controls+'</div><p>'+notice+'</p></div>'+cards())
 }
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),base=[[4,34],[26,8],[22,26],[22,42],[26,60],[43,18],[38,34],[43,50],[55,12],[59,34],[55,56]]
 const links=[
