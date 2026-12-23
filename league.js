@@ -412,13 +412,13 @@ box.querySelector('.stats').textContent='Şut '+m.shots.join(' – ')+'   •   
 if(m.stamp!==spoken){
 spoken=m.stamp;let line=commentary(m)
 box.querySelector('.event').textContent=line
-say(line,m.kind!=='play'||m.msg.includes('kaleyi yokladı'))
+studioEvent(m)
 callGame()
 }
 }
 function silence(){
 if(volume){volume.gain.cancelScheduledValues(audioCtx.currentTime);volume.gain.value=0}
-if(narrator&&window.speechSynthesis)window.speechSynthesis.cancel()
+hush()
 }
 function callGame(){
 if(!voice)return
@@ -466,23 +466,65 @@ try{await document.documentElement.requestFullscreen();ownedFull=true}catch{}
 document.addEventListener('fullscreenchange',()=>{
 if(ownedFull&&!document.fullscreenElement){ownedFull=false;leaveTV();let b=box.querySelector('.expandTV');if(b)b.textContent='Tam ekran'}
 })
-function mic(el){
-if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){el.textContent='Ses desteklenmiyor';return}
-narrator=!narrator
-el.textContent=narrator?'Spiker açık':'Spiker kapalı'
-if(narrator)say('Canlı yayına hoş geldiniz. '+match.sides[0].name+' ile '+match.sides[1].name+' karşı karşıya.',true)
-else speechSynthesis.cancel()
+const cues={"0": [0, 56116], "1": [56116, 57490], "2": [113606, 47323], "3": [160929, 48814], "4": [209743, 46392], "5": [256135, 56985], "6": [313120, 51460], "7": [364580, 42497], "8": [407077, 50963], "9": [458040, 52282], "10": [510322, 19836], "11": [530158, 18386], "12": [548544, 53035], "13": [601579, 62400], "14": [663979, 54333], "15": [718312, 34467], "16": [752779, 56820], "17": [809599, 26777], "18": [836376, 27147], "20": [863523, 54498], "21": [918021, 36725], "22": [954746, 31204], "24": [985950, 23295], "25": [1009245, 36041], "26": [1045286, 36419], "27": [1081705, 29452], "28": [1111157, 30732], "29": [1141889, 27952]}
+let studio,recording,liveClip,priority=0,quietUntil=0,previous={},loading=false
+function hush(){
+ if(liveClip){liveClip.onended=null;liveClip.stop();liveClip=null}
+ priority=quietUntil=0
 }
-function say(text,force=false){
-if(!narrator||!window.speechSynthesis)return
-if(speechSynthesis.speaking&&!force)return
-if(force)speechSynthesis.cancel()
-let u=new SpeechSynthesisUtterance(text),tr=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang))
-if(tr)u.voice=tr
-u.lang='tr-TR';u.rate=1.09;u.pitch=1.03
-u.onerror=e=>{if(['canceled','interrupted'].includes(e.error))return;let button=box.querySelector('.micXI');if(button)button.textContent='Ses kullanılamıyor';narrator=false}
-speechSynthesis.speak(u)
+function clip(ids,rank=1){
+ if(!narrator||!recording||studio.state!=='running')return
+ let now=studio.currentTime
+ if(rank<5&&((liveClip&&rank<=priority)||(rank===1&&now<quietUntil)))return
+ let choices=ids.filter(id=>id!==previous[ids])
+ if(!choices.length)choices=ids
+ let id=previous[ids]=choices[Math.floor(Math.random()*choices.length)]
+ hush()
+ let [start,len]=cues[id],src=liveClip=studio.createBufferSource()
+ priority=rank;quietUntil=now+len/24000+(rank===1?3.5:1)
+ src.buffer=recording;src.connect(studio.destination)
+ src.onended=()=>{if(src===liveClip)liveClip=null}
+ src.start(0,start/24000,len/24000)
 }
+async function mic(el){
+ if(narrator){narrator=false;hush();el.textContent='Spiker kapalı';return}
+ if(loading)return
+ loading=true;el.textContent='Spiker yükleniyor…'
+ try{
+ studio??=new (window.AudioContext||window.webkitAudioContext)()
+ await studio.resume()
+ if(!recording){
+ let res=await fetch('spiker-xi-1.wav',{signal:AbortSignal.timeout(20000)})
+ if(!res.ok)throw Error()
+ recording=await studio.decodeAudioData(await res.arrayBuffer())
+ }
+ if(!el.isConnected||!box.open)return
+ narrator=true;el.textContent='Spiker açık'
+ if(!paused)clip([0],2)
+ }catch{el.textContent='Spiker · Tekrar dene'}
+ finally{loading=false}
+}
+function studioEvent(m){
+ if(!narrator)return
+ let v=m.msg
+ if(m.kind==='goal')return clip([12,13,14],5)
+ if(v.includes('Penaltı'))return clip([24],4)
+ if(v.includes('kurtardı'))return clip([15,16],4)
+ if(v.includes('kaleyi yokladı'))return clip([10,11],3)
+ if(v.startsWith('Ofsayt'))return clip([20],4)
+ if(m.kind==='yellow')return clip([22],4)
+ if(m.kind==='red'||v.startsWith('Faul'))return clip([21],4)
+ if(m.kind==='sub')return clip([25],2)
+ if(v==='Kale vuruşu')return clip([17,18],4)
+ if(v==='Santra')return clip([27],2)
+ if(v==='Başlama vuruşu')return clip([1],2)
+ if(v==='İkinci yarı başladı')return clip([26],3)
+ if(v.includes('araya girdi'))return clip([7,9])
+ if(v.includes('topu kaptı'))return clip([8,9])
+ if(v.includes('arkasına koşuyor'))return clip([5,6,4])
+ if(v.includes('pasını verdi'))clip(Math.abs(m.ball.x-52)<15?[2,3,4]:[2,4])
+}
+
 function commentary(m){
 let v=m.msg,who=m.player?.name||'',team=m.sides[m.player?.j||0].name
 if(m.kind==='goal')return 'Gooool! '+m.log.at(-1).name+'! '+m.sides[m.log.at(-1).j].name+' golü buluyor. Skor '+m.goals.join(' - ')+'.'
@@ -508,7 +550,7 @@ if(!resume){speed=1;match=engine(fixtures[0]);background=stadium();replayAt=-1;s
 let [a,b]=fixtures[0]
 view(tvScore(a,b)+'<div class=narrate><small>CANLI</small><b class=event></b><span class=stats></span></div><div class="row toolsTV" style="margin-top:9px">'+btn('Taktik & Yedekler','tactics()','hot')+btn('Duraklat','pause(this)')+btn(speed+'×','faster(this)')+btn(tv?'Küçült':'Tam ekran','television(this)','expandTV')+btn(narrator?'Spiker açık':'Spiker kapalı','mic(this)','micXI')+btn(voice?'Tribün kapat':'Tribün aç','audioOn(this)')+'<button id=skipXI hidden onclick="league.skip()">Tekrarı geç</button></div>')
 box.scrollTop=0
-spoken=-1;if(voice)callGame()
+if(!resume)spoken=-1;if(voice)callGame()
 let prev=performance.now()
 function tick(now){
 let real=Math.min(.1,(now-prev)/1000),dt=real*speed;prev=now
@@ -542,13 +584,13 @@ let m=match,pct=Math.round(100*m.pos[0]/m.time)
 let star=m.ps.concat(...m.used).sort((a,b)=>b.rating-a.rating)[0]
 return '<div class=deck><section><b>GOLLER</b>'+ (m.log.map(g=>'<div class=line>'+g.min+'′ '+esc(g.name)+' '+tag(pair[g.j])+'</div>').join('')||'<p>Gol olmadı</p>')+'<p>★ '+(m.half?'Maçın':'İlk yarının')+' yıldızı</p><h3>'+esc(star.name)+' · '+clamp(star.rating,1,10).toFixed(1)+'</h3><small>Oyunun tahmini gol modeli kullanılır.</small></section><section>'+[['Topa sahip olma',[pct+'%',100-pct+'%']],['Şut',m.shots],['xG',m.xg.map(x=>x.toFixed(2))],['Başarılı pas',m.passes],['Kurtarış',m.saves],['Korner',m.corners],['Faul',m.fouls],['Ofsayt',m.offside],['Sarı kart',m.yellow],['Kırmızı kart',m.red]].map(([k,v])=>'<div class=line><strong>'+v[0]+'</strong>'+k+'<strong>'+v[1]+'</strong></div>').join('')+'</section></div><details><summary>Isı haritaları, şutlar ve oyuncu notları</summary>'+maps(pair)+'</details><details><summary>Maç olayları</summary>'+m.events.map(([n,t])=>'<p>'+n+'′ '+esc(t)+'</p>').join('')+'</details>'
 }
-function half(){silence();
+function half(){silence();clip([28],4);
 stage='DEVRE ARASI'
 let pair=fixtures[0]
 view('<div class=focus><small>45′ • TAKTİK MOLASI</small><h2>'+tag(pair[0])+' '+match.goals.join(' – ')+' '+tag(pair[1])+'</h2></div>'+report(pair)+'<div class=deck>'+pair.map(i=>'<label>'+tag(i)+'<select>'+styles.map((x,k)=>'<option '+(match.tactic[pair.indexOf(i)]===k?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</div><div class=row>'+btn('İkinci yarıyı başlat','second()','hot')+'</div>')
 }
 function second(){box.querySelectorAll('select').forEach((el,j)=>teams[fixtures[0][j]].style=el.selectedIndex);fixtures[0].forEach((id,j)=>match.plan(j,match.form[j],teams[id].style));match.resume();play(true)}
-function finish(){leaveTV();silence();
+function finish(){leaveTV();silence();clip([29],4);
 let [a,b]=fixtures.shift(),[x,y]=match.goals
 for(let [i,u,v] of [[a,x,y],[b,y,x]]){let t=teams[i];t.gf+=u;t.ga+=v;t.pts+=u>v?3:u===v?1:0}
 let rank=t=>t.pts*100000+(t.gf-t.ga)*100+t.gf,order=teams.map((_,i)=>i).sort((i,j)=>rank(teams[j])-rank(teams[i])),more=fixtures.length
