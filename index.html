@@ -719,4 +719,4 @@ if(--g.left<=0)sell(s.host?g.turn:1-g.turn);else document.getElementById('clock'
 function png(){let c=document.createElement('canvas'),p=c.getContext('2d');c.width=1200;c.height=830;p.fillStyle='#101629';p.fillRect(0,0,1200,830);p.font='bold 38px Arial';p.fillStyle='#ffcf32';p.fillText('KAPIŞ KAPIŞ • '+sets[s.cat][1]+'   |   Puan '+duelText(s.g.votes)+'   |   Seri '+s.score.join(' – '),40,70,1120);let split=Math.round(11.2*duelShare(s.g.votes)[0]);p.save();p.beginPath();p.roundRect(40,89,1120,21,10);p.clip();p.fillStyle=colors[s.c[1]];p.fillRect(40,89,1120,21);p.fillStyle=colors[s.c[0]];p.fillRect(40,89,split,21);p.fillStyle='#101629';p.fillRect(39+split,89,3,21);p.restore();both(i=>{let x=40+i*590;p.fillStyle=colors[s.c[i]];p.fillText(s.n[i]+' • '+cash(i)+' TL kaldı',x,160,510);p.fillStyle='white';items(i).forEach((a,j)=>p.fillText(a.x+'  ·  '+a.price+' TL',x,240+j*73,510))});let a=document.createElement('a');a.download='kapis.png';a.href=c.toDataURL();a.click()}
 render()
 
-</script><script src="league.js?v=090fed0"></script></html>
+</script><script src="league.js?v=142f01c"></script></html>
