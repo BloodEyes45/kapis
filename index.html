@@ -1757,11 +1757,18 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(heldSkip&&e.code==='Space'){heldSkip=false;e.preventDefault()}},true)
 function play(resume=false){cancelAnimationFrame(raf);
 stage='CANLI';paused=false;if(fieldEnabled)fieldLevel(fieldVolume*100)
-if(!resume){accent=null;speed=1;match=engine(fixtures[0]);match.intro=3.6;background=perspectiveStadium(stadium());replayAt=-1;spoken=-1}
+if(!resume){spicy=true;fieldVolume=fieldVolume||.65;accent=null;speed=1;match=engine(fixtures[0]);match.intro=3.6;background=perspectiveStadium(stadium());replayAt=-1;spoken=-1}
 let [a,b]=fixtures[0]
-view(tvScore(a,b)+'<div hidden id="goalFaceXI"></div><div class=narrate><small>CANLI</small><b class=event></b><span class=stats></span></div><div class="row toolsTV" style="margin-top:9px">'+btn('Taktik & Yedekler','tactics()','hot')+btn('Duraklat','pause(this)')+btn(speed+'×','faster(this)')+btn(tv?'Küçült':'Tam ekran','television(this)','expandTV')+btn(narrator?'Spiker açık':'Spiker kapalı','mic(this)',narrator?'micXI active':'micXI')+btn(spicy?'Argo açık':'Argo kapalı','toggleSpice(this)',spicy?'active':'')+btn(voice?'Tribün kapat':'Tribün aç','audioOn(this)')+btn(fieldEnabled?'Saha sesi kapat':'Saha sesi aç','fieldSwitch(this)')+'<label style="display:flex;align-items:center;gap:6px;font-size:12px">Saha <input aria-label="Saha ses düzeyi" type="range" style="width:84px;padding:0;accent-color:#bcff5c" value="'+Math.round(fieldVolume*100)+'" oninput="league.fieldLevel(this.value)"></label><button id=skipXI hidden onclick="league.skip()">Tekrarı geç · Space</button></div>')
+view(tvScore(a,b)+'<div hidden id="goalFaceXI"></div><div class=narrate><small>CANLI</small><b class=event></b><span class=stats></span></div><div class="row toolsTV" style="margin-top:9px">'+btn('Taktik & Yedekler','tactics()','hot')+btn('Duraklat','pause(this)')+btn(speed+'×','faster(this)')+btn(tv?'Küçült':'Tam ekran','television(this)','expandTV')+btn(narrator?'Spiker açık':'Spiker kapalı','mic(this)',narrator?'micXI active':'micXI')+btn(spicy?'Argo açık':'Argo kapalı','toggleSpice(this)',spicy?'active':'')+btn(voice?'Tribün kapat':'Tribün aç','audioOn(this)','crowdXI')+btn(fieldEnabled?'Saha sesi kapat':'Saha sesi aç','fieldSwitch(this)','fieldXI')+'<label style="display:flex;align-items:center;gap:6px;font-size:12px">Saha <input aria-label="Saha ses düzeyi" type="range" style="width:84px;padding:0;accent-color:#bcff5c" value="'+Math.round(fieldVolume*100)+'" oninput="league.fieldLevel(this.value)"></label><button id=skipXI hidden onclick="league.skip()">Tekrarı geç · Space</button></div>')
 box.scrollTop=0
-if(!resume)spoken=-1;if(voice)callGame()
+if(!resume){
+ spoken=-1
+ if(!narrator)mic(box.querySelector('.micXI'))
+ else clip('mac',[1,2,3],2)
+ if(!voice)audioOn(box.querySelector('.crowdXI'))
+ if(!fieldEnabled)fieldSwitch(box.querySelector('.fieldXI'))
+}
+if(voice)callGame()
 let prev=performance.now()
 function tick(now){
 let real=Math.min(.1,(now-prev)/1000),dt=real*(match.setTitle||match.review||match.celebrate?1:speed);prev=now
